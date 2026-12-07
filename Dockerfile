@@ -9,18 +9,20 @@ ENV DATABASE_URL="mysql://build_user:build_pass@localhost:3306/wa_akg"
 ENV AUTH_SECRET="build_secret_must_be_at_least_32_characters_long_for_nextjs"
 ENV NEXTAUTH_SECRET="build_secret_must_be_at_least_32_characters_long_for_nextjs"
 
-# Dependency layer — cache-friendly: only rerun when package*.json changes
+# Dependency layer - cache-friendly: only rerun when package*.json changes
+# --include=dev is required: NODE_ENV=production would otherwise skip the Prisma CLI,
+# TypeScript and Tailwind, which the build needs
 COPY package*.json ./
 COPY prisma ./prisma/
-RUN npm ci --legacy-peer-deps && npm cache clean --force
+RUN npm ci --legacy-peer-deps --include=dev && npm cache clean --force
 
 # Source & build
 COPY . .
 RUN npx prisma generate && npm run build
 
 # Strip devDeps from node_modules after build
-# tsx needed at runtime, kept explicitly
-RUN npm prune --omit=dev && npm install --no-save tsx typescript
+# tsx and the Prisma 5 CLI are needed at runtime (startup runs "prisma db push"), kept explicitly
+RUN npm prune --omit=dev && npm install --no-save tsx typescript prisma@5.22.0
 
 # Production image
 FROM node:26-alpine AS runner
